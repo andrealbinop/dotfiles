@@ -1,0 +1,9 @@
+[user]
+	name = $GIT_AUTHOR_NAME
+	email = $GIT_AUTHOR_EMAIL
+
+[url "ssh://git@github.com/"]
+        insteadOf = https://github.com/
+
+[init]
+        defaultBranch = main

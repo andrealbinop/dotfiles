@@ -1,0 +1,13 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "tools": {
+    "bash": true,
+    "edit": true
+  },
+  "permission": {
+    "edit": "ask",
+    "bash": "ask"
+  },
+  "autoupdate": true,
+  "snapshot": true
+}

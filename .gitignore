@@ -1,0 +1,36 @@
+# ========== DO NOT REMOVE, SECURITY CRITICAL ==========
+# Common secrets and private keys (never commit)
+ssh/id_*
+ssh/*.pem
+ssh/*.key
+ssh/*.pub.secret
+*.key
+*.pem
+*.asc
+*.gpg
+# Secret/environment files
+.env
+.env.*
+*.env
+*.secret
+*.secrets
+fnox.toml
+# Local overrides
+*.local
+*.private
+*.bak
+# OS/Editor/System files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+# VSCode workspace state
+.vscode/*.code-workspace
+.vscode/*.db
+# Node/npm caches
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+# other misc files
+.bob

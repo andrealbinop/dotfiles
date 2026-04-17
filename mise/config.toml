@@ -1,0 +1,14 @@
+[plugins]
+fnox-env = "https://github.com/jdx/mise-env-fnox"
+
+[tools]
+fnox = "latest"
+node = "24.14.0"
+pnpm = "10.30.2"
+ruby = "3.4.8"
+uv = "0.10.11"
+yarn = "1.22.22"
+
+[env]
+_.fnox-env = { tools = true }
+
