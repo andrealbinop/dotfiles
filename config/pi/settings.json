@@ -1,0 +1,25 @@
+{
+  "lastChangelogVersion": "1.9.0",
+  "defaultProvider": "openrouter",
+  "defaultModel": "~openai/gpt-luna-latest",
+  "defaultTools": [
+    "read",
+    "fd",
+    "rg",
+    "ls",
+    "+bash",
+    "+edit",
+    "+write",
+    "+subagent",
+    "+codemode",
+    "+tool_search"
+  ],
+  "packages": [
+    "npm:pi-web-search",
+    "npm:@parke.dev/pi-file-search",
+    "npm:@gotgenes/pi-permission-system"
+  ],
+  "extensionChangelogVersions": {
+    "{\"source\":\"npm:@gotgenes/pi-permission-system\",\"scope\":\"user\"}": "51.0.0"
+  }
+}

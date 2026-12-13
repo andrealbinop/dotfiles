@@ -1,0 +1,39 @@
+[tools]
+1password-cli = "latest"
+antigravity-cli = "latest"
+node = "26.14.0"
+pi = "latest"
+tree-sitter = "latest"
+
+[env]
+PI_CODING_AGENT_DIR = "{{ env.HOME }}/.config/pi"
+
+[settings]
+dotfiles.root = "~/code/github.com/andrealbinop/dotfiles"
+
+[dotfile_groups.config]
+root = "config"
+target = "~/.config"
+mode = "symlink-each"
+exclude = ["pi/agents/archive", "pi/agents/archive/**", "**/install.sh"]
+
+[dotfile_groups.agy]
+root = "config/agy"
+target = "~/.gemini/antigravity-cli"
+mode = "symlink-each"
+exclude = ["global", "global/**"]
+
+# Uncomment when adding global agent customizations/MCPs under config/agy/global/
+# [dotfile_groups.agy-global]
+# root = "config/agy/global"
+# target = "~/.gemini/config"
+# mode = "symlink-each"
+
+[bootstrap.hooks.post-dotfiles]
+description = "Run app install scripts and install mise tools"
+run = '''
+DOTFILES_ROOT="${HOME}/code/github.com/andrealbinop/dotfiles"
+"${DOTFILES_ROOT}/config/hammerspoon/install.sh"
+"${DOTFILES_ROOT}/config/fish/install.sh"
+mise install
+'''
