@@ -4,14 +4,15 @@ A personal, git-backed dotfiles repository to sync and manage my configs across 
 
 ## Requirement
 
-[mise](https://mise.jdx.dev/)
+- [mise](https://mise.jdx.dev/)
+- [brew](https://brew.sh/) (optional)
 
 ## Applying
 
 First time (from the cloned repository):
 
 ```sh
-MISE_GLOBAL_CONFIG_FILE="$PWD/config/mise/config.toml" mise dot apply
+./setup
 ```
 
 Subsequent updates (from anywhere):

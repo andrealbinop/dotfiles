@@ -1,0 +1,5 @@
+brew "mise"
+brew "fish"
+cask "1password"
+cask "ghostty"
+cask "font-fira-code"

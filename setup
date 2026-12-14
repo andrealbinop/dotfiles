@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Always run from this checkout, even when invoked from another directory.
+cd -- "$(dirname -- "$0")"
+
+if (($#)); then
+  echo "Usage: ./setup" >&2
+  exit 2
+fi
+
+if ! command -v mise >/dev/null 2>&1; then
+  ./brew/install.sh
+fi
+
+local_config="$PWD/config/mise/config.local.toml"
+dotfiles_root="$(mise settings get dotfiles.root 2>/dev/null || true)"
+if [[ -z "$dotfiles_root" || "$dotfiles_root" == "~/.dotfiles" ]]; then
+  touch "$local_config"
+  mise trust "$local_config"
+  mise config set --file "$local_config" settings.dotfiles.root "$PWD"
+fi
+
+MISE_GLOBAL_CONFIG_FILE="$PWD/config/mise/config.toml" mise dot apply

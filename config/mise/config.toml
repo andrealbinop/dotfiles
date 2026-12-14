@@ -1,15 +1,14 @@
 [tools]
 1password-cli = "latest"
 antigravity-cli = "latest"
+gh = "latest"
+neovim = "latest"
 node = "26.14.0"
 pi = "latest"
 tree-sitter = "latest"
 
 [env]
 PI_CODING_AGENT_DIR = "{{ env.HOME }}/.config/pi"
-
-[settings]
-dotfiles.root = "~/code/github.com/andrealbinop/dotfiles"
 
 [dotfile_groups.config]
 root = "config"
@@ -32,7 +31,8 @@ exclude = ["global", "global/**"]
 [bootstrap.hooks.post-dotfiles]
 description = "Run app install scripts and install mise tools"
 run = '''
-DOTFILES_ROOT="${HOME}/code/github.com/andrealbinop/dotfiles"
+DOTFILES_ROOT="$(mise settings get dotfiles.root)"
+"${DOTFILES_ROOT}/brew/install.sh"
 "${DOTFILES_ROOT}/config/hammerspoon/install.sh"
 "${DOTFILES_ROOT}/config/fish/install.sh"
 mise install
