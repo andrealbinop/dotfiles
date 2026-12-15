@@ -14,13 +14,15 @@ PI_CODING_AGENT_DIR = "{{ env.HOME }}/.config/pi"
 root = "config"
 target = "~/.config"
 mode = "symlink-each"
-exclude = ["pi/agents/archive", "pi/agents/archive/**", "**/install.sh"]
+exclude = ["pi/agents/archive", "pi/agents/archive/**", "agy/conf.d", "agy/conf.d/**", "**/install.sh"]
 
-[dotfile_groups.agy]
-root = "config/agy"
-target = "~/.gemini/antigravity-cli"
+# agy overwrites ~/.gemini/antigravity-cli/settings.json with a real file on write;
+# config/agy/settings.json is linked to ~/.config/agy/settings.json via [dotfile_groups.config]
+# and passed via `agy --settings` in config/agy/conf.d/agy.fish.
+[dotfile_groups.agy-fish]
+root = "config/agy/conf.d"
+target = "~/.config/fish/conf.d"
 mode = "symlink-each"
-exclude = ["global", "global/**"]
 
 # Uncomment when adding global agent customizations/MCPs under config/agy/global/
 # [dotfile_groups.agy-global]
