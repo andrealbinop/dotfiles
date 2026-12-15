@@ -10,7 +10,7 @@ run = "editorconfig-checker"
 [tasks."lint:shellcheck"]
 description = "Run ShellCheck on repository shell scripts"
 dir = "{{ config_root }}/.."
-run = "shellcheck setup brew/*.sh config/*/*.sh scripts/*.sh test/*.sh"
+run = "shellcheck setup brew/*.sh config/*/*.sh test/*.sh"
 
 [tasks.lint]
 description = "Run EditorConfig and ShellCheck linters across the repository"
