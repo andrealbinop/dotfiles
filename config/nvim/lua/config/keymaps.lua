@@ -11,6 +11,10 @@ map("n", "<C-h>", "<C-w>h", { desc = "Move to left window" })
 map("n", "<C-j>", "<C-w>j", { desc = "Move to lower window" })
 map("n", "<C-k>", "<C-w>k", { desc = "Move to upper window" })
 map("n", "<C-l>", "<C-w>l", { desc = "Move to right window" })
+map("n", "<C-Left>", "<C-w>h", { desc = "Move to left window" })
+map("n", "<C-Down>", "<C-w>j", { desc = "Move to lower window" })
+map("n", "<C-Up>", "<C-w>k", { desc = "Move to upper window" })
+map("n", "<C-Right>", "<C-w>l", { desc = "Move to right window" })
 
 -- Buffer navigation
 map("n", "<S-h>", "<cmd>bprevious<cr>", { desc = "Previous buffer" })
@@ -28,6 +32,8 @@ local function show_cheatsheet()
     "  Files & Explorer",
     "    Space s        Save current file",
     "    Space e        Toggle file tree",
+    "    C (in tree)    Show only git-changed files",
+    "    Ctrl+] (tree)  Set folder as tree root",
     "    u (in tree)    Refresh file tree",
     "    Y (in tree)    Copy relative path",
     "    Ctrl+p         Find files (also Space ff)",
@@ -36,12 +42,14 @@ local function show_cheatsheet()
     "    Space fb       Switch open buffers",
     "",
     "  Git & Diff",
-    "    Space gs       Git changed files (Ctrl+d = diff)",
-    "    Space hd       Diff current file",
+    "    Space gs       Git changed files picker",
+    "    Ctrl+d (in gs) Open selected file in diff mode",
+    "    Space hd       Diff file (in buffer or tree) / close",
     "    ]c / [c        Next / previous git hunk",
     "    Space hp / hr  Preview / reset git hunk",
     "",
     "  Windows & Buffers",
+    "    Ctrl+Arrows    Move between windows",
     "    Ctrl+h/j/k/l   Move between windows (Ctrl+h = tree)",
     "    Shift+h / l    Previous / next buffer",
     "    Esc            Clear search highlight",
@@ -58,7 +66,10 @@ local function show_cheatsheet()
   vim.bo[buf].modifiable = false
   vim.bo[buf].bufhidden = "wipe"
 
-  local width = 56
+  local width = 58
+  for _, line in ipairs(lines) do
+    width = math.max(width, #line + 2)
+  end
   local height = #lines
   local win = vim.api.nvim_open_win(buf, true, {
     relative = "editor",

@@ -9,15 +9,21 @@ local function resolve_item_path(item)
 end
 
 local function close_git_diff()
+  local has_diff = false
   for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-    if vim.wo[win].diff and #vim.api.nvim_tabpage_list_wins(0) > 1 then
-      local bname = vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(win))
-      if vim.startswith(bname, "git://") or vim.startswith(bname, "gitsigns://") then
-        vim.api.nvim_win_close(win, true)
+    if vim.wo[win].diff then
+      has_diff = true
+      if #vim.api.nvim_tabpage_list_wins(0) > 1 then
+        local bname = vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(win))
+        if vim.startswith(bname, "git://") or vim.startswith(bname, "gitsigns://") then
+          vim.api.nvim_win_close(win, true)
+        end
       end
     end
   end
-  vim.cmd("diffoff!")
+  if has_diff then
+    vim.cmd("diffoff!")
+  end
 end
 
 local function open_git_diff_split(path)
@@ -126,8 +132,19 @@ return {
 
           api.config.mappings.default_on_attach(bufnr)
 
+          local function open_tree_node()
+            local node = api.tree.get_node_under_cursor()
+            if node and node.type == "file" then
+              close_git_diff()
+            end
+            api.node.open.edit()
+          end
+
           -- Single left-click release opens files / toggles folders after cursor moves
-          vim.keymap.set("n", "<LeftRelease>", api.node.open.edit, opts("Open"))
+          vim.keymap.set("n", "<LeftRelease>", open_tree_node, opts("Open"))
+          vim.keymap.set("n", "<2-LeftMouse>", open_tree_node, opts("Open"))
+          vim.keymap.set("n", "<CR>", open_tree_node, opts("Open"))
+          vim.keymap.set("n", "o", open_tree_node, opts("Open"))
           vim.keymap.set("n", "u", api.tree.reload, opts("Refresh"))
 
           vim.keymap.set("n", "Y", function()
@@ -169,6 +186,34 @@ return {
       },
       picker = {
         enabled = true,
+        win = {
+          input = {
+            keys = {
+              ["<CR>"] = { "confirm_close_diff", mode = { "n", "i" } },
+            },
+          },
+          list = {
+            keys = {
+              ["<CR>"] = "confirm_close_diff",
+              ["<2-LeftMouse>"] = "confirm_close_diff",
+            },
+          },
+        },
+        actions = {
+          confirm_close_diff = function(picker, item, action)
+            close_git_diff()
+            if not picker.main or not vim.api.nvim_win_is_valid(picker.main) then
+              for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+                local buf = vim.api.nvim_win_get_buf(win)
+                if vim.bo[buf].buftype == "" then
+                  picker.main = win
+                  break
+                end
+              end
+            end
+            return Snacks.picker.actions.confirm(picker, item, action)
+          end,
+        },
         sources = {
           files = {
             hidden = true,
