@@ -1,8 +1,11 @@
 brew "mise"
 brew "fish"
+brew "fd"
+brew "ripgrep"
 
 if OS.mac?
   cask "1password"
   cask "ghostty"
   cask "font-fira-code"
+  cask "hammerspoon"
 end
