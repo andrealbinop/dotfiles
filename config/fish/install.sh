@@ -15,7 +15,11 @@ if [[ "$current_shell" != "$fish_bin" ]]; then
   if ! grep -qxF "$fish_bin" /etc/shells; then
     printf '%s\n' "$fish_bin" | sudo tee -a /etc/shells >/dev/null
   fi
-  chsh -s "$fish_bin"
+  if [[ "$(uname -s)" != "Darwin" ]] && sudo -n true 2>/dev/null; then
+    sudo chsh -s "$fish_bin" "$(id -un)"
+  elif [[ -t 0 ]]; then
+    chsh -s "$fish_bin"
+  fi
 fi
 
 if ! "$fish_bin" -c 'functions -q fisher'; then

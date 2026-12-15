@@ -1,8 +1,9 @@
 # Ghostty configuration (managed in dotfiles, symlinked to ~/.config/ghostty)
 # Tuned for low WindowServer/GPU overhead on MacBook Pro A1708 (Intel Iris Plus 640)
 theme = Catppuccin Mocha
-font-family = JetBrains Mono
-font-size = 13
+font-family = Fira Code
+font-style = Retina
+font-size = 14
 background-opacity = 1
 background-blur = false
 macos-window-shadow = false

@@ -1,2 +1,4 @@
 config/mise/config.local.toml
+config/nvim/lazy-lock.json
 logs/
+.tmp/
