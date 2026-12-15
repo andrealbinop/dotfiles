@@ -1,0 +1,22 @@
+[tools]
+editorconfig-checker = "latest"
+shellcheck = "latest"
+
+[tasks."lint:editorconfig"]
+description = "Run EditorConfig linter across the repository"
+dir = "{{ config_root }}/.."
+run = "editorconfig-checker"
+
+[tasks."lint:shellcheck"]
+description = "Run ShellCheck on repository shell scripts"
+dir = "{{ config_root }}/.."
+run = "shellcheck setup brew/*.sh config/*/*.sh scripts/*.sh test/*.sh"
+
+[tasks.lint]
+description = "Run EditorConfig and ShellCheck linters across the repository"
+depends = ["lint:editorconfig", "lint:shellcheck"]
+
+[tasks.test]
+description = "Run setup and mise dot apply in an isolated Linux + Homebrew container"
+dir = "{{ config_root }}/.."
+run = "./test/sandbox.sh"

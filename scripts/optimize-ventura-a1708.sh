@@ -454,7 +454,7 @@ check_environment() {
     SIP_ENABLED=true
   fi
 
-  printf "${C_BOLD}System Profile${C_RESET}\n"
+  printf "%sSystem Profile%s\n" "${C_BOLD}" "${C_RESET}"
   printf "  Model:       %s\n" "$model"
   printf "  CPU:         %s\n" "$cpu"
   printf "  Memory:      %s GB\n" "$mem_gb"
@@ -548,7 +548,7 @@ do_status() {
 
   section "SleepImage & Local Snapshots"
   if [[ -f /var/vm/sleepimage ]]; then
-    ls -lh /var/vm/sleepimage | awk '{print "  /var/vm/sleepimage: " $5}'
+    du -sh /var/vm/sleepimage | awk '{print "  /var/vm/sleepimage: " $1}'
   else
     echo "  /var/vm/sleepimage: not present"
   fi
@@ -565,7 +565,7 @@ do_apply() {
   check_environment
 
   if ! is_dry_run && [[ "$ASSUME_YES" != true ]]; then
-    printf "\n${C_BOLD}Planned aggressive profile:${C_RESET}\n"
+    printf "\n%sPlanned aggressive profile:%s\n" "${C_BOLD}" "${C_RESET}"
     printf "  - WindowServer / GPU: Reduce transparency & motion, kill animations, disable Stage Manager\n"
     printf "  - Desktop Background: %s\n" "$( $KEEP_WALLPAPER && echo "KEEP current wallpaper" || echo "Set solid black (390-byte Black.png, replaces 32MB dynamic HEIC)" )"
     printf "  - Background Daemons: Disable Siri, ML/Photo analysis, Suggestions, Tips, News, ScreenTime, Telemetry\n"
@@ -671,10 +671,16 @@ do_apply() {
     if is_dry_run; then
       log_dry "Disable Handoff (ActivityAdvertisingAllowed & ActivityReceivingAllowed = false)"
     else
-      run_as_user defaults -currentHost write com.apple.coreservices.useractivityd ActivityAdvertisingAllowed -bool false 2>/dev/null \
-        && log_ok "Disable Handoff advertising" || log_blocked "Disable Handoff advertising"
-      run_as_user defaults -currentHost write com.apple.coreservices.useractivityd ActivityReceivingAllowed -bool false 2>/dev/null \
-        && log_ok "Disable Handoff receiving" || log_blocked "Disable Handoff receiving"
+      if run_as_user defaults -currentHost write com.apple.coreservices.useractivityd ActivityAdvertisingAllowed -bool false 2>/dev/null; then
+        log_ok "Disable Handoff advertising"
+      else
+        log_blocked "Disable Handoff advertising"
+      fi
+      if run_as_user defaults -currentHost write com.apple.coreservices.useractivityd ActivityReceivingAllowed -bool false 2>/dev/null; then
+        log_ok "Disable Handoff receiving"
+      else
+        log_blocked "Disable Handoff receiving"
+      fi
     fi
     set_user_default com.apple.NetworkBrowser DisableAirDrop -bool true "Disable AirDrop discovery in Finder"
   else
@@ -770,7 +776,11 @@ do_apply() {
       log_dry "Remove /var/vm/sleepimage (frees up to 16GB SSD)"
     else
       if [[ -f /var/vm/sleepimage ]]; then
-        sudo rm -f /var/vm/sleepimage 2>/dev/null && log_ok "Removed /var/vm/sleepimage" || log_warn "Could not remove /var/vm/sleepimage"
+        if sudo rm -f /var/vm/sleepimage 2>/dev/null; then
+          log_ok "Removed /var/vm/sleepimage"
+        else
+          log_warn "Could not remove /var/vm/sleepimage"
+        fi
       else
         log_skip "/var/vm/sleepimage not present"
       fi
@@ -810,7 +820,7 @@ do_apply() {
   section "8. Background LaunchDaemons (System Domain)"
   # ----------------------------------------------------------------------------
   if [[ "$SIP_ENABLED" == true ]]; then
-    printf "  ${C_DIM}Note: SIP is enabled. macOS Ventura permits disabling some daemons and blocks others.${C_RESET}\n"
+    printf "  %sNote: SIP is enabled. macOS Ventura permits disabling some daemons and blocks others.%s\n" "${C_DIM}" "${C_RESET}"
   fi
 
   for daemon in "${SYSTEM_DAEMONS_CORE[@]}"; do
@@ -837,12 +847,21 @@ do_apply() {
       log_dry "Reset QuickLook thumbnail cache (qlmanage -r cache)"
       log_dry "Clear ~/Library/Caches/* older/safe entries & ~/Library/Logs/*"
     else
-      sudo tmutil thinlocalsnapshots / 10000000000 4 >/dev/null 2>&1 \
-        && log_ok "Thinned APFS local snapshots" || log_skip "No APFS local snapshots to thin"
-      run_as_user qlmanage -r cache >/dev/null 2>&1 \
-        && log_ok "Cleared QuickLook thumbnail cache" || log_warn "Could not reset QuickLook cache"
-      run_as_user find "${TARGET_HOME}/Library/Logs" -mindepth 1 -maxdepth 2 -mtime +3 -delete 2>/dev/null \
-        && log_ok "Pruned old user logs (>3 days)" || log_skip "User logs cleanup skipped"
+      if sudo tmutil thinlocalsnapshots / 10000000000 4 >/dev/null 2>&1; then
+        log_ok "Thinned APFS local snapshots"
+      else
+        log_skip "No APFS local snapshots to thin"
+      fi
+      if run_as_user qlmanage -r cache >/dev/null 2>&1; then
+        log_ok "Cleared QuickLook thumbnail cache"
+      else
+        log_warn "Could not reset QuickLook cache"
+      fi
+      if run_as_user find "${TARGET_HOME}/Library/Logs" -mindepth 1 -maxdepth 2 -mtime +3 -delete 2>/dev/null; then
+        log_ok "Pruned old user logs (>3 days)"
+      else
+        log_skip "User logs cleanup skipped"
+      fi
     fi
   fi
 
@@ -947,9 +966,21 @@ do_revert() {
     log_dry "sudo pmset restoredefaults"
     log_dry "sudo nvram AutoBoot=%03"
   else
-    sudo mdutil -a -i on >/dev/null 2>&1 && log_ok "Re-enabled Spotlight indexing" || log_warn "Could not re-enable Spotlight"
-    sudo pmset restoredefaults >/dev/null 2>&1 && log_ok "Restored default pmset power settings" || log_warn "Could not restore pmset defaults"
-    sudo nvram AutoBoot=%03 >/dev/null 2>&1 && log_ok "Re-enabled lid-open / power-plug AutoBoot (nvram AutoBoot=%03)" || log_warn "Could not restore AutoBoot"
+    if sudo mdutil -a -i on >/dev/null 2>&1; then
+      log_ok "Re-enabled Spotlight indexing"
+    else
+      log_warn "Could not re-enable Spotlight"
+    fi
+    if sudo pmset restoredefaults >/dev/null 2>&1; then
+      log_ok "Restored default pmset power settings"
+    else
+      log_warn "Could not restore pmset defaults"
+    fi
+    if sudo nvram AutoBoot=%03 >/dev/null 2>&1; then
+      log_ok "Re-enabled lid-open / power-plug AutoBoot (nvram AutoBoot=%03)"
+    else
+      log_warn "Could not restore AutoBoot"
+    fi
   fi
 
   section "3. Re-enable User LaunchAgents"
@@ -973,33 +1004,34 @@ do_revert() {
 
 print_summary() {
   local mode="$1"
-  printf "\n${C_BOLD}==============================================================================${C_RESET}\n"
+  printf "\n%s==============================================================================%s\n" "${C_BOLD}" "${C_RESET}"
   if is_dry_run; then
-    printf "${C_BOLD}${C_BLUE}Dry-run complete.${C_RESET} No changes were made.\n"
-    printf "Run with ${C_BOLD}--apply${C_RESET} to execute these optimizations.\n"
+    printf "%s%sDry-run complete.%s No changes were made.\n" "${C_BOLD}" "${C_BLUE}" "${C_RESET}"
+    printf "Run with %s--apply%s to execute these optimizations.\n" "${C_BOLD}" "${C_RESET}"
   else
-    printf "${C_BOLD}Summary (%s):${C_RESET} ${C_GREEN}%d OK${C_RESET}, ${C_DIM}%d skipped${C_RESET}, ${C_YELLOW}%d SIP/TCC blocked${C_RESET}, ${C_RED}%d warnings${C_RESET}\n" \
-      "$mode" "$CNT_OK" "$CNT_SKIP" "$CNT_BLOCKED" "$CNT_WARN"
+    printf "%sSummary (%s):%s %s%d OK%s, %s%d skipped%s, %s%d SIP/TCC blocked%s, %s%d warnings%s\n" \
+      "${C_BOLD}" "$mode" "${C_RESET}" "${C_GREEN}" "$CNT_OK" "${C_RESET}" "${C_DIM}" "$CNT_SKIP" "${C_RESET}" \
+      "${C_YELLOW}" "$CNT_BLOCKED" "${C_RESET}" "${C_RED}" "$CNT_WARN" "${C_RESET}"
 
     if [[ "$mode" == "apply" ]]; then
-      printf "\n${C_BOLD}Recommended Manual Steps (macOS Ventura TCC / GUI-only):${C_RESET}\n"
+      printf "\n%sRecommended Manual Steps (macOS Ventura TCC / GUI-only):%s\n" "${C_BOLD}" "${C_RESET}"
       if [[ "$TCC_UA_BLOCKED" == true ]]; then
-        printf "  1. ${C_YELLOW}IMPORTANT (Huge GPU win):${C_RESET} Terminal lacked Full Disk Access for Accessibility prefs.\n"
-        printf "     Open ${C_BOLD}System Settings -> Accessibility -> Display${C_RESET} and enable:\n"
-        printf "       - ${C_BOLD}Reduce motion${C_RESET}\n"
-        printf "       - ${C_BOLD}Reduce transparency${C_RESET}\n"
+        printf "  1. %sIMPORTANT (Huge GPU win):%s Terminal lacked Full Disk Access for Accessibility prefs.\n" "${C_YELLOW}" "${C_RESET}"
+        printf "     Open %sSystem Settings -> Accessibility -> Display%s and enable:\n" "${C_BOLD}" "${C_RESET}"
+        printf "       - %sReduce motion%s\n" "${C_BOLD}" "${C_RESET}"
+        printf "       - %sReduce transparency%s\n" "${C_BOLD}" "${C_RESET}"
       fi
-      printf "  2. Disable unused background apps in ${C_BOLD}System Settings -> General -> Login Items${C_RESET}.\n"
-      printf "  3. ${C_BOLD}Reboot${C_RESET} so disabled LaunchAgents/Daemons and WindowServer settings take full effect.\n"
+      printf "  2. Disable unused background apps in %sSystem Settings -> General -> Login Items%s.\n" "${C_BOLD}" "${C_RESET}"
+      printf "  3. %sReboot%s so disabled LaunchAgents/Daemons and WindowServer settings take full effect.\n" "${C_BOLD}" "${C_RESET}"
       if [[ "$SIP_ENABLED" == true && "$CNT_BLOCKED" -gt 0 ]]; then
-        printf "\n${C_DIM}Note: %d system daemons were protected by SIP. Keeping SIP enabled is recommended for security;\n" "$CNT_BLOCKED"
-        printf "the user-level, GPU, Spotlight, and power optimizations already capture ~90%% of resource savings.${C_RESET}\n"
+        printf "\n%sNote: %d system daemons were protected by SIP. Keeping SIP enabled is recommended for security;\n" "${C_DIM}" "$CNT_BLOCKED"
+        printf "the user-level, GPU, Spotlight, and power optimizations already capture ~90%% of resource savings.%s\n" "${C_RESET}"
       fi
     else
-      printf "\n${C_BOLD}Reboot${C_RESET} to complete restoration of all services.\n"
+      printf "\n%sReboot%s to complete restoration of all services.\n" "${C_BOLD}" "${C_RESET}"
     fi
   fi
-  printf "${C_BOLD}==============================================================================${C_RESET}\n"
+  printf "%s==============================================================================%s\n" "${C_BOLD}" "${C_RESET}"
 }
 
 # ==============================================================================

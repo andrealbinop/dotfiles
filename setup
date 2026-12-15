@@ -15,10 +15,11 @@ fi
 
 local_config="$PWD/config/mise/config.local.toml"
 dotfiles_root="$(mise settings get dotfiles.root 2>/dev/null || true)"
-if [[ -z "$dotfiles_root" || "$dotfiles_root" == "~/.dotfiles" ]]; then
+if [[ -z "$dotfiles_root" || "$dotfiles_root" == "~"/.dotfiles ]]; then
   touch "$local_config"
   mise trust "$local_config"
   mise config set --file "$local_config" settings.dotfiles.root "$PWD"
 fi
 
-MISE_GLOBAL_CONFIG_FILE="$PWD/config/mise/config.toml" mise dot apply
+mise trust "$PWD/config/mise/config.toml"
+MISE_GLOBAL_CONFIG_FILE="$PWD/config/mise/config.toml" MISE_DOTFILES_ROOT="$PWD" mise dot apply

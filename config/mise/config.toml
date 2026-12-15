@@ -8,6 +8,7 @@ pi = "latest"
 tree-sitter = "latest"
 
 [env]
+XDG_CONFIG_HOME = "{{ env.HOME }}/.config"
 PI_CODING_AGENT_DIR = "{{ env.HOME }}/.config/pi"
 
 [dotfile_groups.config]
@@ -33,6 +34,7 @@ mode = "symlink-each"
 [bootstrap.hooks.post-dotfiles]
 description = "Run app install scripts and install mise tools"
 run = '''
+eval "$(mise env -s bash)"
 DOTFILES_ROOT="$(mise settings get dotfiles.root)"
 "${DOTFILES_ROOT}/brew/install.sh"
 "${DOTFILES_ROOT}/config/hammerspoon/install.sh"

@@ -2,6 +2,6 @@
 	name = André Albino Pereira
 	email = andreptb@gmail.com
 
-[url "git@github.com:"]
-	insteadOf = https://github.com/
-	insteadOf = git://github.com/
+[url "git@github.com:andrealbinop/"]
+	insteadOf = https://github.com/andrealbinop/
+	insteadOf = git://github.com/andrealbinop/
