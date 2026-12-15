@@ -2,12 +2,17 @@
 1password-cli = "latest"
 antigravity-cli = "latest"
 gh = "latest"
+herdr = "latest"
 neovim = "latest"
-node = "26.14.0"
+node = "26.15.0"
 pi = "latest"
 tree-sitter = "latest"
 
 [env]
+EDITOR = "nvim"
+VISUAL = "nvim"
+GIT_EDITOR = "nvim"
+SUDO_EDITOR = "nvim"
 XDG_CONFIG_HOME = "{{ env.HOME }}/.config"
 PI_CODING_AGENT_DIR = "{{ env.HOME }}/.config/pi"
 
