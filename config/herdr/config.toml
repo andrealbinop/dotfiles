@@ -1,0 +1,9 @@
+onboarding = false
+
+[theme]
+name = "catppuccin"
+auto_switch = false
+
+[keys]
+previous_workspace = "prefix+["
+next_workspace = "prefix+]"

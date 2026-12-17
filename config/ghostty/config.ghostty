@@ -16,6 +16,14 @@ keybind = cmd+w=text:\x02X
 keybind = cmd+shift+t=text:\x02T
 keybind = cmd+shift+[=text:\x02p
 keybind = cmd+shift+]=text:\x02n
+# Forward Cmd+Option arrows to Herdr (tabs left/right, panes up/down)
+keybind = cmd+alt+arrow_left=text:\x02p
+keybind = cmd+alt+arrow_right=text:\x02n
+keybind = cmd+alt+arrow_up=text:\x02\x1b[Z
+keybind = cmd+alt+arrow_down=text:\x02\t
+# Forward Cmd+Ctrl Up/Down to Herdr (cycle spaces/workspaces)
+keybind = cmd+ctrl+arrow_up=text:\x02[
+keybind = cmd+ctrl+arrow_down=text:\x02]
 keybind = cmd+digit_1=unbind
 keybind = cmd+digit_2=unbind
 keybind = cmd+digit_3=unbind
