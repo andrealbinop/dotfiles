@@ -30,6 +30,7 @@ local state_dir = vim.fn.stdpath("state") .. "/herdr-tabs"
 local safe_tab_id = tab_id:gsub("[^%w%-_]", "_")
 local state_file = state_dir .. "/" .. safe_tab_id .. ".json"
 local is_spawned = vim.env.HERDR_NVIM_SPAWNED == "1"
+local is_pane_split = vim.env.HERDR_NVIM_PANE_SPLIT == "1"
 
 local state = {
   governed_buf = nil,
@@ -293,13 +294,30 @@ local function focus_existing_herdr_tab(target_real, pos)
   return false
 end
 
-local function create_herdr_tab(target_real, pos)
-  local cwd = vim.fn.getcwd()
+local function build_nvim_run_cmd(target_real, pos)
   local display_path = vim.fn.fnamemodify(target_real, ":~:.")
   -- Avoid passing single-quoted `~/...` to `exec nvim` because shells do not expand quoted tildes.
   local nvim_target = (vim.startswith(display_path, "~/") or vim.startswith(display_path, "/"))
     and target_real
     or display_path
+
+  if type(pos) == "table" and type(pos[1]) == "number" and pos[1] > 0 then
+    return string.format("wait; exec nvim +%d %s", pos[1], vim.fn.shellescape(nvim_target)), display_path
+  end
+  return string.format("wait; exec nvim %s", vim.fn.shellescape(nvim_target)), display_path
+end
+
+local function run_nvim_in_pane(pane_id, target_real, pos)
+  local cmd = build_nvim_run_cmd(target_real, pos)
+  local run_res = vim.system({ herdr_bin, "pane", "run", pane_id, cmd }, { text = true }):wait()
+  if run_res.code ~= 0 then
+    vim.notify("herdr pane run failed: " .. vim.trim(run_res.stderr or ""), vim.log.levels.WARN)
+  end
+end
+
+local function create_herdr_tab(target_real, pos)
+  local cwd = vim.fn.getcwd()
+  local _, display_path = build_nvim_run_cmd(target_real, pos)
 
   local create_res = vim.system({
     herdr_bin,
@@ -328,17 +346,45 @@ local function create_herdr_tab(target_real, pos)
     return
   end
 
-  local cmd
-  if type(pos) == "table" and type(pos[1]) == "number" and pos[1] > 0 then
-    cmd = string.format("wait; exec nvim +%d %s", pos[1], vim.fn.shellescape(nvim_target))
-  else
-    cmd = string.format("wait; exec nvim %s", vim.fn.shellescape(nvim_target))
+  run_nvim_in_pane(pane_id, target_real, pos)
+end
+
+local function split_herdr_pane(path, direction, pos)
+  local target_real = canonical_path(path)
+  if not target_real then
+    return
   end
 
-  local run_res = vim.system({ herdr_bin, "pane", "run", pane_id, cmd }, { text = true }):wait()
-  if run_res.code ~= 0 then
-    vim.notify("herdr pane run failed: " .. vim.trim(run_res.stderr or ""), vim.log.levels.WARN)
+  local cwd = vim.fn.getcwd()
+  local split_res = vim.system({
+    herdr_bin,
+    "pane",
+    "split",
+    "--current",
+    "--direction",
+    direction,
+    "--cwd",
+    cwd,
+    "--env",
+    "HERDR_NVIM_SPAWNED=1",
+    "--env",
+    "HERDR_NVIM_PANE_SPLIT=1",
+    "--focus",
+  }, { text = true }):wait()
+
+  if split_res.code ~= 0 then
+    vim.notify("herdr pane split failed: " .. vim.trim(split_res.stderr or ""), vim.log.levels.WARN)
+    return
   end
+
+  local ok, data = pcall(vim.json.decode, split_res.stdout or "")
+  local pane_id = ok and data and data.result and data.result.pane and data.result.pane.pane_id
+  if type(pane_id) ~= "string" or pane_id == "" then
+    vim.notify("herdr pane split returned unexpected output", vim.log.levels.WARN)
+    return
+  end
+
+  run_nvim_in_pane(pane_id, target_real, pos)
 end
 
 local function focus_or_create_herdr_tab(path, pos)
@@ -370,62 +416,64 @@ local function resolve_picker_item_path(item)
   return Snacks.picker.util.path(item) or item.file
 end
 
-probe_initial_tab_label()
+if not is_pane_split then
+  probe_initial_tab_label()
 
-local augroup = vim.api.nvim_create_augroup("herdr_tab_registry", { clear = true })
+  local augroup = vim.api.nvim_create_augroup("herdr_tab_registry", { clear = true })
 
-vim.api.nvim_create_autocmd({ "VimEnter", "BufEnter" }, {
-  group = augroup,
-  callback = function()
-    local win = vim.api.nvim_get_current_win()
-    local buf = vim.api.nvim_win_get_buf(win)
-    update_governed_state(buf, win)
-  end,
-})
+  vim.api.nvim_create_autocmd({ "VimEnter", "BufEnter" }, {
+    group = augroup,
+    callback = function()
+      local win = vim.api.nvim_get_current_win()
+      local buf = vim.api.nvim_win_get_buf(win)
+      update_governed_state(buf, win)
+    end,
+  })
 
-vim.api.nvim_create_autocmd("BufFilePost", {
-  group = augroup,
-  callback = function(ev)
-    if not is_real_file_buf(ev.buf) then
-      return
-    end
-    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-      if vim.api.nvim_win_get_config(win).relative == "" and vim.api.nvim_win_get_buf(win) == ev.buf then
-        update_governed_state(ev.buf, win)
+  vim.api.nvim_create_autocmd("BufFilePost", {
+    group = augroup,
+    callback = function(ev)
+      if not is_real_file_buf(ev.buf) then
         return
       end
-    end
-    if ev.buf == state.governed_buf then
-      update_governed_state(ev.buf, nil)
-    end
-  end,
-})
+      for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+        if vim.api.nvim_win_get_config(win).relative == "" and vim.api.nvim_win_get_buf(win) == ev.buf then
+          update_governed_state(ev.buf, win)
+          return
+        end
+      end
+      if ev.buf == state.governed_buf then
+        update_governed_state(ev.buf, nil)
+      end
+    end,
+  })
 
-vim.api.nvim_create_autocmd("DirChanged", {
-  group = augroup,
-  callback = function()
-    local win, _, path = find_governed_window()
-    if path then
-      sync_herdr_tab_label(display_filename(path, win))
-    elseif state.governed_file then
-      sync_herdr_tab_label(display_filename(state.governed_file, nil))
-    end
-  end,
-})
+  vim.api.nvim_create_autocmd("DirChanged", {
+    group = augroup,
+    callback = function()
+      local win, _, path = find_governed_window()
+      if path then
+        sync_herdr_tab_label(display_filename(path, win))
+      elseif state.governed_file then
+        sync_herdr_tab_label(display_filename(state.governed_file, nil))
+      end
+    end,
+  })
 
-vim.api.nvim_create_autocmd("VimLeavePre", {
-  group = augroup,
-  callback = function()
-    pcall(uv.fs_unlink, state_file)
-    if not is_spawned
-      and state.initial_tab_label
-      and state.last_tab_label
-      and state.last_tab_label ~= state.initial_tab_label
-    then
-      vim.system({ herdr_bin, "tab", "rename", tab_id, state.initial_tab_label }):wait()
-    end
-  end,
-})
+  vim.api.nvim_create_autocmd("VimLeavePre", {
+    group = augroup,
+    callback = function()
+      pcall(uv.fs_unlink, state_file)
+      if not is_spawned
+        and state.initial_tab_label
+        and state.last_tab_label
+        and state.last_tab_label ~= state.initial_tab_label
+      then
+        vim.system({ herdr_bin, "tab", "rename", tab_id, state.initial_tab_label }):wait()
+      end
+    end,
+  })
+end
 
 if is_spawned then
   return {
@@ -440,6 +488,44 @@ if is_spawned then
       cond = false,
     },
   }
+end
+
+local function confirm_picker_item(picker, item, action)
+  local confirm = (picker.opts.actions or {}).confirm_close_diff or Snacks.picker.actions.confirm
+  return confirm(picker, item, action)
+end
+
+local function run_picker_herdr_action(picker, item, action, opts)
+  item = item or picker:current()
+  if not item or item.dir then
+    return
+  end
+
+  local path = resolve_picker_item_path(item)
+  if not path then
+    if item.buf and vim.api.nvim_buf_is_valid(item.buf) then
+      return confirm_picker_item(picker, item, action)
+    end
+    return
+  end
+
+  if vim.fn.isdirectory(path) == 1 then
+    return
+  end
+
+  local target_real = canonical_path(path)
+  if opts and opts.fallback_if_governed then
+    local governed = get_governed_file(picker.main)
+    if not governed or governed == target_real then
+      return confirm_picker_item(picker, item, action)
+    end
+  end
+
+  local pos = item.pos
+  picker:norm(function()
+    picker:close()
+    opts.on_file(target_real, pos)
+  end)
 end
 
 return {
@@ -472,21 +558,29 @@ return {
           end
         end
 
-        local function open_in_herdr_tab()
+        local function resolve_tree_file_node()
           local node = api.tree.get_node_under_cursor()
           if not node then
-            return
+            return nil
           end
 
           local path = node.link_to or node.absolute_path
           if node.type == "directory" or (path and vim.fn.isdirectory(path) == 1) then
             open_in_place()
-            return
+            return nil
           end
           if node.type ~= "file" and node.type ~= "link" then
-            return
+            return nil
           end
           if not path or path == "" then
+            return nil
+          end
+          return path
+        end
+
+        local function open_in_herdr_tab()
+          local path = resolve_tree_file_node()
+          if not path then
             return
           end
 
@@ -500,15 +594,32 @@ return {
           focus_or_create_herdr_tab(target_real)
         end
 
-        local map_opts = {
-          desc = "nvim-tree: Open in Herdr tab",
-          buffer = bufnr,
-          noremap = true,
-          silent = true,
-          nowait = true,
-        }
-        vim.keymap.set("n", "<C-t>", open_in_herdr_tab, map_opts)
-        vim.keymap.set("n", "t", open_in_herdr_tab, map_opts)
+        local function split_in_herdr_pane(direction)
+          local path = resolve_tree_file_node()
+          if not path then
+            return
+          end
+
+          split_herdr_pane(path, direction)
+        end
+
+        local function tree_map_opts(desc)
+          return {
+            desc = "nvim-tree: " .. desc,
+            buffer = bufnr,
+            noremap = true,
+            silent = true,
+            nowait = true,
+          }
+        end
+        vim.keymap.set("n", "<C-t>", open_in_herdr_tab, tree_map_opts("Open in Herdr tab"))
+        vim.keymap.set("n", "t", open_in_herdr_tab, tree_map_opts("Open in Herdr tab"))
+        vim.keymap.set("n", "<C-v>", function()
+          split_in_herdr_pane("right")
+        end, tree_map_opts("Split right in Herdr pane"))
+        vim.keymap.set("n", "<C-x>", function()
+          split_in_herdr_pane("down")
+        end, tree_map_opts("Split down in Herdr pane"))
       end
       return opts
     end,
@@ -522,46 +633,38 @@ return {
           input = {
             keys = {
               ["<c-t>"] = { "herdr_open_tab", mode = { "n", "i" } },
+              ["<c-v>"] = { "herdr_split_right", mode = { "n", "i" } },
+              ["<c-s>"] = { "herdr_split_down", mode = { "n", "i" } },
             },
           },
           list = {
             keys = {
               ["<c-t>"] = "herdr_open_tab",
+              ["<c-v>"] = "herdr_split_right",
+              ["<c-s>"] = "herdr_split_down",
             },
           },
         },
         actions = {
           herdr_open_tab = function(picker, item, action)
-            item = item or picker:current()
-            if not item or item.dir then
-              return
-            end
-
-            local path = resolve_picker_item_path(item)
-            if not path then
-              if item.buf and vim.api.nvim_buf_is_valid(item.buf) then
-                local confirm = (picker.opts.actions or {}).confirm_close_diff or Snacks.picker.actions.confirm
-                return confirm(picker, item, action)
-              end
-              return
-            end
-
-            if vim.fn.isdirectory(path) == 1 then
-              return
-            end
-
-            local target_real = canonical_path(path)
-            local governed = get_governed_file(picker.main)
-            if not governed or governed == target_real then
-              local confirm = (picker.opts.actions or {}).confirm_close_diff or Snacks.picker.actions.confirm
-              return confirm(picker, item, action)
-            end
-
-            local pos = item.pos
-            picker:norm(function()
-              picker:close()
-              focus_or_create_herdr_tab(target_real, pos)
-            end)
+            return run_picker_herdr_action(picker, item, action, {
+              fallback_if_governed = true,
+              on_file = focus_or_create_herdr_tab,
+            })
+          end,
+          herdr_split_right = function(picker, item, action)
+            return run_picker_herdr_action(picker, item, action, {
+              on_file = function(target_real, pos)
+                split_herdr_pane(target_real, "right", pos)
+              end,
+            })
+          end,
+          herdr_split_down = function(picker, item, action)
+            return run_picker_herdr_action(picker, item, action, {
+              on_file = function(target_real, pos)
+                split_herdr_pane(target_real, "down", pos)
+              end,
+            })
           end,
         },
       },
