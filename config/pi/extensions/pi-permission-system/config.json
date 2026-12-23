@@ -18,6 +18,7 @@
       "git log *": "allow",
       "git diff *": "allow",
       "git show *": "allow",
+      "git grep *": "allow",
       "git shortlog *": "allow",
       "git ls-files *": "allow",
       "git ls-tree *": "allow",
@@ -45,6 +46,8 @@
       "gh workflow view *": "allow",
       "gh workflow list *": "allow",
       "gh auth status *": "allow",
+      "gh release view *": "allow",
+      "gh search *": "allow",
       "git * --output*": "ask",
       "git * --ext-diff*": "ask",
       "git * --textconv*": "ask",
@@ -63,6 +66,7 @@
       "~/.agents/skills/*": "allow",
       "~/.config/pi": "allow",
       "~/.config/pi/*": "allow",
+      "~/.config/pi/sessions": "ask",
       "~/.local/share/mise/installs/pi": "allow",
       "~/.local/share/mise/installs/pi/*": "allow"
     }
